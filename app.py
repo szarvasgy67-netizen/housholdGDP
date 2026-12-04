@@ -174,34 +174,27 @@ with tab1:
     m3.metric("Országos átlaghoz képest", f"{rel_to_avg:.1f}%", f"{rel_to_avg - 100:+.1f}% vs. átlag")
     m4.metric("Részesedés a magyar GDP-ből", f"{ppm_gdp:.2f} ppm")
 
-    # --- ÚJ RÉSZ: DALY & SROI Szinkron-ellenőrzés ---
+    st.divider()
     st.subheader("❤️ Társadalmi megtérülés (GiveWell DALY & SROI integráció)")
 
-    # Megnézzük, van-e aktív egészségügyi dolgozó a mostani háztartásban
-    has_healthcare_worker = any(
-        m["role"] == "Orvos / Egészségügyi dolgozó (állami)" and m["gross_monthly"] > 0
-        for m in custom_members
-    )
+    daly_val = float(st.query_params.get("daly", 98.66))
+    sroi_net_m = float(st.query_params.get("sroi_net_m", 3179.83))
+    donation_m = float(st.query_params.get("donation_m", 1.31))
+    sroi_ratio = float(st.query_params.get("sroi_ratio", 2428.4))
 
-    if not has_healthcare_worker:
-        st.info(
-            f"ℹ️ A jelenlegi háztartásban (**{custom_hh_name}**) nincs aktív egészségügyi dolgozó, "
-            "ezért az egészségügyi DALY-számítás itt nem releváns (vagy tölts be egy egészségügyi profilt a DALY-modulból)."
-        )
+    if "daly" in st.query_params:
+        st.caption(f"✅ Élő adat átvéve a GiveWell DALY kalkulátorból (Háztartás: **{custom_hh_name}**)")
     else:
-        # Ha van orvos a háztartásban, de beégetett/átemelt számok vannak, jelezzük, mire vonatkozik:
-        daly_source_label = st.session_state.get("daly_source_hh", "Átemelt DALY-profil (2 szakorvos)")
-        if daly_source_label != custom_hh_name:
-            st.warning(
-                f"⚠️ Figyelem: A fenti GDP-adatok a(z) **{custom_hh_name}** beállításaira vonatkoznak, "
-                f"míg a lenti DALY-számok még a(z) **{daly_source_label}** kalkulációból származnak!"
-            )
-        else:
-            st.caption(f"✅ Szinkronban a(z) **{custom_hh_name}** háztartással")
+        st.caption(f"ℹ️ GiveWell-portfólió referenciaértékek (Háztartás: **{custom_hh_name}**)")
 
-        # ... IDE JÖNNEK A MEGLÉVŐ DALY METRIKÁID (98.66 év, +3,179.83 M Ft, stb.) ...
+    hh_gdp_m = total_gdp_huf / 1_000_000
+    social_to_gdp_mult = sroi_net_m / hh_gdp_m if hh_gdp_m > 0 else 0
 
-
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric("Éves GiveWell DALY", f"{daly_val:.2f} év", help="Egészségben megélt életévek nyeresége")
+    s2.metric("Nettó társadalmi érték", f"+{sroi_net_m:,.2f} M Ft", delta=f"Ráfordítás: {donation_m:.2f} M Ft")
+    s3.metric("Portfólió SROI arány", f"1 : {sroi_ratio:,.1f}")
+    s4.metric("Társadalmi érték / Háztartási GDP", f"{social_to_gdp_mult:.1f}x", help="Hányszorosa a társadalmi haszon a háztartás éves GDP-hozzájárulásának")
 
 # --- 2. FÜL ---
 with tab2:
