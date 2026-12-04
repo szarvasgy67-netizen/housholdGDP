@@ -511,3 +511,11 @@ with tab6:
         }
     ])
     st.dataframe(df_ext_table, use_container_width=True)
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "📊 1. Saját háztartás",
+    "⚖️ 2. Családmodellek",
+    "🏛️ 3. Költségvetés",
+    "🌍 4. Nemzetközi (PPP)",
+    "📈 5. Decilistáblázat",
+    "⏳ 6. Kumulatív életút GDP"
+])
