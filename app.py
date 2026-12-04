@@ -158,50 +158,43 @@ with tab1:
     total_gdp_huf = df_custom["Éves GDP-hozzájárulás (Ft)"].sum()
     total_gdp_ppp = df_custom["Éves GDP (PPP $)"].sum()
     expected_gdp_huf = GDP_PER_CAPITA_HUF * num_members
-    ratio_to_avg = (total_gdp_huf / expected_gdp_huf) * 100
-    ppm_share = (total_gdp_huf / TOTAL_GDP_HUF) * 1_000_000
+    rel_to_avg = (total_gdp_huf / expected_gdp_huf) * 100 if expected_gdp_huf > 0 else 0
+    ppm_gdp = (total_gdp_huf / TOTAL_GDP_HUF) * 1_000_000
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Éves GDP-hozzájárulás", f"{total_gdp_huf / 1_000_000:.2f} M Ft")
-    c2.metric("GDP-hozzájárulás (PPP)", f"{total_gdp_ppp:,.0f} Intl $")
-    c3.metric("Országos átlaghoz képest", f"{ratio_to_avg:.1f}%", delta=f"{ratio_to_avg - 100:.1f}% vs. átlag")
-    c4.metric("Részesedés a magyar GDP-ből", f"{ppm_share:.2f} ppm")
-        # --- ÁTLINKELT GIVEWELL DALY & SROI MODUL ---
-    st.divider()
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Éves GDP-hozzájárulás", f"{total_gdp_huf / 1_000_000:.2f} M Ft")
+    m2.metric("GDP-hozzájárulás (PPP)", f"{total_gdp_ppp:,.0f} Intl $")
+    m3.metric("Országos átlaghoz képest", f"{rel_to_avg:.1f}%", f"{rel_to_avg - 100:+.1f}% vs. átlag")
+    m4.metric("Részesedés a magyar GDP-ből", f"{ppm_gdp:.2f} ppm")
+
+    # --- ÚJ RÉSZ: DALY & SROI Szinkron-ellenőrzés ---
     st.subheader("❤️ Társadalmi megtérülés (GiveWell DALY & SROI integráció)")
 
-    daly_val = float(st.query_params.get("daly", 98.66))
-    sroi_net_m = float(st.query_params.get("sroi_net_m", 3179.83))
-    donation_m = float(st.query_params.get("donation_m", 1.31))
-    sroi_ratio = float(st.query_params.get("sroi_ratio", 2428.4))
+    # Megnézzük, van-e aktív egészségügyi dolgozó a mostani háztartásban
+    has_healthcare_worker = any(
+        m["role"] == "Orvos / Egészségügyi dolgozó (állami)" and m["gross_monthly"] > 0
+        for m in custom_members
+    )
 
-    hh_gdp_m = total_gdp_huf / 1_000_000
-    social_to_gdp_mult = sroi_net_m / hh_gdp_m if hh_gdp_m > 0 else 0
+    if not has_healthcare_worker:
+        st.info(
+            f"ℹ️ A jelenlegi háztartásban (**{custom_hh_name}**) nincs aktív egészségügyi dolgozó, "
+            "ezért az egészségügyi DALY-számítás itt nem releváns (vagy tölts be egy egészségügyi profilt a DALY-modulból)."
+        )
+    else:
+        # Ha van orvos a háztartásban, de beégetett/átemelt számok vannak, jelezzük, mire vonatkozik:
+        daly_source_label = st.session_state.get("daly_source_hh", "Átemelt DALY-profil (2 szakorvos)")
+        if daly_source_label != custom_hh_name:
+            st.warning(
+                f"⚠️ Figyelem: A fenti GDP-adatok a(z) **{custom_hh_name}** beállításaira vonatkoznak, "
+                f"míg a lenti DALY-számok még a(z) **{daly_source_label}** kalkulációból származnak!"
+            )
+        else:
+            st.caption(f"✅ Szinkronban a(z) **{custom_hh_name}** háztartással")
 
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Éves GiveWell DALY", f"{daly_val:.2f} év", help="Egészségben megélt életévek nyeresége")
-    s2.metric("Nettó társadalmi érték", f"+{sroi_net_m:,.2f} M Ft", delta=f"Ráfordítás: {donation_m:.2f} M Ft")
-    s3.metric("Portfólió SROI arány", f"1 : {sroi_ratio:,.1f}")
-    s4.metric("Társadalmi érték / Háztartási GDP", f"{social_to_gdp_mult:.1f}x", help="Hányszorosa a társadalmi haszon a háztartás éves GDP-hozzájárulásának")
+        # ... IDE JÖNNEK A MEGLÉVŐ DALY METRIKÁID (98.66 év, +3,179.83 M Ft, stb.) ...
 
 
-    st.divider()
-    col_l, col_r = st.columns([1.2, 1])
-    with col_l:
-        df_active = df_custom[df_custom["Éves GDP-hozzájárulás (Ft)"] > 0].copy()
-        df_active["GDP (M Ft)"] = df_active["Éves GDP-hozzájárulás (Ft)"] / 1_000_000
-        if not df_active.empty:
-            fig1 = px.bar(df_active, x="Családtag", y="GDP (M Ft)", color="Hivatás / Szektor", text_auto=".2f", title="Egyéni GDP-hozzájárulás a háztartáson belül (M Ft/év)")
-            st.plotly_chart(fig1, use_container_width=True)
-    with col_r:
-        comp_avg = pd.DataFrame({
-            "Kategória": [custom_hh_name, f"Országos átlag ({num_members} fő)"],
-            "Éves GDP (M Ft)": [total_gdp_huf / 1_000_000, expected_gdp_huf / 1_000_000]
-        })
-        fig2 = px.bar(comp_avg, x="Kategória", y="Éves GDP (M Ft)", color="Kategória", text_auto=".2f", title="Összevetés a létszámarányos országos átlaggal")
-        st.plotly_chart(fig2, use_container_width=True)
-
-    st.dataframe(df_custom[["Családtag", "Hivatás / Szektor", "Típus", "Havi bruttó (Ft)", "Éves szuperbruttó (Ft)", "Éves GDP-hozzájárulás (Ft)", "Éves GDP (PPP $)"]].style.format("{:,.0f}", subset=["Havi bruttó (Ft)", "Éves szuperbruttó (Ft)", "Éves GDP-hozzájárulás (Ft)", "Éves GDP (PPP $)"]), use_container_width=True)
 
 # --- 2. FÜL ---
 with tab2:
