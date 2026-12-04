@@ -144,7 +144,7 @@ if st.sidebar.button("💾 Mentés az összehasonlításba"):
     st.sidebar.success(f"'{custom_hh_name}' elmentve!")
 
 df_custom = calculate_household_metrics(custom_hh_name, custom_members, eff_szja, cons_share, avg_vat, extra_tax_pass)
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📊 1. Saját háztartás GDP-elemzése",
     "⚖️ 2. Háztartások összehasonlítása & Export",
     "🏛️ 3. Államháztartási adó- és különadóhatás",
