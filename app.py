@@ -344,5 +344,7 @@ with tab5:
 🏠 householdGDP – Háztartási GDP-hozzájárulás és Költségvetési Hatás
 Modellezd egy háztartás tényleges GDP-hozzájárulását (forintban és PPP-alapon), hasonlítsd össze más családmodellekkel és európai országokkal, és nézd meg a költségvetési visszaáramlást!
 
+🏠 householdGDP – Háztartási GDP-hozzájárulás és Költségvetési Hatás
+Modellezd egy háztartás tényleges GDP-hozzájárulását...
 ℹ️
-Jogi és AI tájékoztató: © 2026 Minden jog fenntartva. Ez az alkalmazás mesterséges intelligencia (AI) közreműködésével készült (EU AI Act). A megjelenő GDP, DALY és közgazdaságtani számítások kizárólag tájékoztató, kutatási és oktatási célokat szolgálnak, nem minősülnek hivatalos egészségügyi, adóügyi vagy pénzügyi tanácsadásnak.
+Jogi és AI tájékoztató: ...
