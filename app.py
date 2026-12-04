@@ -266,3 +266,64 @@ with tab4:
     fig_intl = px.bar(df_intl, x="Ország", y=["Országos átlag háztartás (PPP $)", "Saját háztartás jelenlegi teljesítménye (PPP $)", "Saját háztartás helyi bérszínvonalon (PPP $)"], barmode="group", text_auto=",.0f", title="Háztartási GDP-hozzájárulás nemzetközi összehasonlítása (PPP $)")
     st.plotly_chart(fig_intl, use_container_width=True)
     st.dataframe(df_intl, use_container_width=True)
+# --- 5. FÜL: DECILISTÁBLÁZAT & TOP 1% ---
+with tab5:
+    st.subheader("📈 Magyar háztartások PPP GDP-hozzájárulási decilistáblázata (Top 5% és Top 1% bontással)")
+    st.markdown("A táblázat a 4,15 millió magyar háztartás teljes GDP-hozzájárulási eloszlását mutatja be (2026-os becslés, 185 Ft/Intl $ PPP-rátán).")
+
+    decile_data = [
+        {"Réteg": "1. decilis (alsó 10%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 2.80, "Belépő küszöb (M Ft)": 0.0, "GDP-részesedés (%)": 1.2},
+        {"Réteg": "2. decilis (10–20%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 5.20, "Belépő küszöb (M Ft)": 4.0, "GDP-részesedés (%)": 2.3},
+        {"Réteg": "3. decilis (20–30%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 7.80, "Belépő küszöb (M Ft)": 6.5, "GDP-részesedés (%)": 3.4},
+        {"Réteg": "4. decilis (30–40%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 10.60, "Belépő küszöb (M Ft)": 9.2, "GDP-részesedés (%)": 4.6},
+        {"Réteg": "5. decilis (40–50% – Medián)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 13.80, "Belépő küszöb (M Ft)": 12.1, "GDP-részesedés (%)": 6.0},
+        {"Réteg": "6. decilis (50–60%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 17.50, "Belépő küszöb (M Ft)": 15.6, "GDP-részesedés (%)": 7.6},
+        {"Réteg": "7. decilis (60–70%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 21.80, "Belépő küszöb (M Ft)": 19.5, "GDP-részesedés (%)": 9.5},
+        {"Réteg": "8. decilis (70–80%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 27.50, "Belépő küszöb (M Ft)": 24.4, "GDP-részesedés (%)": 12.0},
+        {"Réteg": "9. decilis (80–90%)", "Háztartások aránya (%)": 10.0, "Átlag GDP (M Ft)": 36.80, "Belépő küszöb (M Ft)": 31.5, "GDP-részesedés (%)": 16.1},
+        {"Réteg": "10. decilis – alsó fele (90–95%)", "Háztartások aránya (%)": 5.0, "Átlag GDP (M Ft)": 54.00, "Belépő küszöb (M Ft)": 44.0, "GDP-részesedés (%)": 11.8},
+        {"Réteg": "Top 5% – Top 1% (95–99%)", "Háztartások aránya (%)": 4.0, "Átlag GDP (M Ft)": 88.50, "Belépő küszöb (M Ft)": 66.0, "GDP-részesedés (%)": 15.4},
+        {"Réteg": "Top 1% (felső 1%)", "Háztartások aránya (%)": 1.0, "Átlag GDP (M Ft)": 230.00, "Belépő küszöb (M Ft)": 122.0, "GDP-részesedés (%)": 10.1},
+    ]
+
+    df_dec = pd.DataFrame(decile_data)
+    df_dec["Átlag GDP (PPP $)"] = (df_dec["Átlag GDP (M Ft)"] * 1_000_000) / PPP_RATE
+    df_dec["Belépő küszöb (PPP $)"] = (df_dec["Belépő küszöb (M Ft)"] * 1_000_000) / PPP_RATE
+
+    # Saját háztartás besorolása
+    own_gdp_m = total_gdp_huf / 1_000_000
+    matched_tier = "1. decilis (alsó 10%)"
+    for _, row in df_dec.iterrows():
+        if own_gdp_m >= row["Belépő küszöb (M Ft)"]:
+            matched_tier = row["Réteg"]
+
+    st.success(f"🏆 **A saját háztartásod ({own_gdp_m:.2f} M Ft / {total_gdp_ppp:,.0f} PPP $) besorolása:** `{matched_tier}`")
+
+    fig_dec = px.bar(
+        df_dec,
+        x="Réteg",
+        y="Átlag GDP (PPP $)",
+        text_auto=",.0f",
+        color="GDP-részesedés (%)",
+        title="Háztartások átlagos éves GDP-hozzájárulása rétegenként (PPP $)"
+    )
+    fig_dec.add_hline(
+        y=total_gdp_ppp,
+        line_dash="dash",
+        line_color="red",
+        annotation_text=f"Saját háztartás: {total_gdp_ppp:,.0f} PPP $",
+        annotation_position="top left"
+    )
+    st.plotly_chart(fig_dec, use_container_width=True)
+
+    st.dataframe(
+        df_dec[["Réteg", "Háztartások aránya (%)", "Belépő küszöb (M Ft)", "Belépő küszöb (PPP $)", "Átlag GDP (M Ft)", "Átlag GDP (PPP $)", "GDP-részesedés (%)"]].style.format({
+            "Háztartások aránya (%)": "{:.1f}%",
+            "Belépő küszöb (M Ft)": "{:.2f}",
+            "Belépő küszöb (PPP $)": "{:,.0f}",
+            "Átlag GDP (M Ft)": "{:.2f}",
+            "Átlag GDP (PPP $)": "{:,.0f}",
+            "GDP-részesedés (%)": "{:.1f}%"
+        }),
+        use_container_width=True
+    )
