@@ -159,6 +159,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 
+
 # --- 1. FÜL ---
 with tab1:
     total_gdp_huf = df_custom["Éves GDP-hozzájárulás (Ft)"].sum()
