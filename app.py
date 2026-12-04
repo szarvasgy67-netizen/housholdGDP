@@ -150,14 +150,14 @@ if st.sidebar.button("💾 Mentés az összehasonlításba"):
     st.sidebar.success(f"'{custom_hh_name}' elmentve!")
 
 df_custom = calculate_household_metrics(custom_hh_name, custom_members, eff_szja, cons_share, avg_vat, extra_tax_pass)
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "📊 1. Saját háztartás GDP-elemzése",
-    "⚖️ 2. Háztartások összehasonlítása & Export",
-    "🏛️ 3. Államháztartási adó- és különadóhatás",
-    "🌍 4. Nemzetközi PPP-összevetés (Élő API)",
-    "📈 5. Decilistáblázat & Top 1%"
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "📊 1. Saját háztartás",
+    "⚖️ 2. Családmodellek",
+    "🏛️ 3. Költségvetés",
+    "🌍 4. Nemzetközi (PPP)",
+    "📈 5. Decilistáblázat",
+    "⏳ 6. Kumulatív életút GDP"
 ])
-
 
 
 # --- 1. FÜL ---
