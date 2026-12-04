@@ -342,57 +342,35 @@ with tab5:
     )
 st.divider()
 
-# --- 6. FÜL: KUMULATÍV ÉLETÚT GDP & IDŐSZAK-ALAPÚ VISSZASZÁMÍTÁS ---
+# --- 6. FÜL: KUMULATÍV ÉLETÚT GDP (KERESŐNKÉNTI HUF PPP BEVITELLEL) ---
 with tab6:
-    st.subheader("⏳ Életút PPP GDP és jövedelem-visszaszámítás (időszak- és hivatásalapú)")
+    st.subheader("⏳ Életút PPP GDP és jövedelem-visszaszámítás (keresőnként, HUF-ban)")
     st.markdown(
-        "Add meg a külső applikációból származó **kumulatív nettó PPP bevételt**, a jövedelemszerzés **kezdő- és záróévét**, "
-        "valamint a hivatásokat. A modell az adott évtizedekre jellemző magyar adóékkel és ágazati bérhányaddal számolja vissza a teljes életút PPP GDP-t."
+        "Add meg a jövedelemszerzés **kezdő- és záróévét**, valamint **keresőnként (vagy összesítve) millió forintban (M Ft)** "
+        "a kumulatív nettó PPP életút-bevételt. A modell minden keresőnél a saját hivatása ágazati bérhányadával számol vissza."
     )
 
-    # URL paraméterek vagy alapértelmezett értékek betöltése
-    default_ext_net_ppp = float(st.query_params.get("lifetime_net_ppp", 1_450_000.0))
-    default_start_year = int(st.query_params.get("start_year", 2000))
-    default_end_year = int(st.query_params.get("end_year", 2040))
-    raw_roles_param = st.query_params.get("roles", "")
-
-    available_roles = [r for r in SECTORS.keys() if "Nyugdíjas" not in r]
-    if raw_roles_param:
-        preselected_roles = [r.strip() for r in raw_roles_param.split("|") if r.strip() in available_roles]
-    else:
-        preselected_roles = [m["role"] for m in custom_members if m["role"] in available_roles]
-    if not preselected_roles:
-        preselected_roles = [available_roles[0]]
-
-    # 1. sor: Bevétel, kezdőév, záróév, teljes élettartam
-    c_in1, c_in2, c_in3, c_in4 = st.columns([1.4, 0.9, 0.9, 0.8])
-    with c_in1:
-        ext_lifetime_net_ppp = st.number_input(
-            "Háztartás életút nettó bevétele (Intl $ PPP):",
-            min_value=0.0,
-            max_value=50_000_000.0,
-            value=default_ext_net_ppp,
-            step=50_000.0
-        )
-    with c_in2:
+    # Időszak és élettartam beállítása
+    t_col1, t_col2, t_col3 = st.columns(3)
+    with t_col1:
         start_year = st.number_input(
             "Jövedelemszerzés kezdete (év):",
             min_value=1960,
             max_value=2050,
-            value=default_start_year,
+            value=int(st.query_params.get("start_year", 2000)),
             step=1
         )
-    with c_in3:
+    with t_col2:
         end_year = st.number_input(
             "Jövedelemszerzés vége (év):",
             min_value=int(start_year),
             max_value=2080,
-            value=max(int(start_year) + 1, default_end_year),
+            value=max(int(start_year) + 1, int(st.query_params.get("end_year", 2040))),
             step=1
         )
-    with c_in4:
+    with t_col3:
         ext_lifespan = st.number_input(
-            "Élettartam (év):",
+            "Teljes várható élettartam (év):",
             min_value=50,
             max_value=100,
             value=80,
@@ -400,122 +378,143 @@ with tab6:
             key="ext_lifespan"
         )
 
-    # 2. sor: Hivatások kiválasztása és súlyozása
-    selected_ext_roles = st.multiselect(
-        "Milyen hivatásokból származott a bevétel?",
-        options=available_roles,
-        default=preselected_roles
-    )
-
-    role_weights = {}
-    if len(selected_ext_roles) > 1:
-        st.caption("⚖️ Add meg az egyes hivatások súlyát az életútbevételen belül (a rendszer automatikusan 100%-ra normálja):")
-        w_cols = st.columns(len(selected_ext_roles))
-        for idx, r in enumerate(selected_ext_roles):
-            with w_cols[idx]:
-                role_weights[r] = st.slider(
-                    f"{r[:24]}...",
-                    min_value=5,
-                    max_value=100,
-                    value=int(100 / len(selected_ext_roles)),
-                    step=5,
-                    key=f"weight_{r}"
-                )
-        total_w = sum(role_weights.values())
-        avg_labor_share = sum(SECTORS[r]["labor_share"] * (role_weights[r] / total_w) for r in selected_ext_roles)
-    elif len(selected_ext_roles) == 1:
-        avg_labor_share = SECTORS[selected_ext_roles[0]]["labor_share"]
-    else:
-        avg_labor_share = 0.65
-
-    # Történeti és előrejelzett magyar adóék (Nettó / Szuperbruttó arány) évenként
+    # Történeti és előrejelzett magyar adóék (Nettó / Szuperbruttó arány)
     def get_historical_net_to_supergross(year):
         if year <= 1998:
-            return 0.44  # Magas progresszív SZJA + 44% körüli munkaadói járulék
+            return 0.44
         elif year <= 2010:
-            return 0.47  # Magas SZJA + 29-32% munkaadói TB
+            return 0.47
         elif year <= 2016:
-            return 0.515 # Egykulcsos 16% SZJA + 27% Szocho
+            return 0.515
         elif year <= 2021:
-            return 0.555 # 15% SZJA + fokozatosan csökkenő Szocho (22% -> 15.5%)
+            return 0.555
         else:
-            # 2022-től: 15% SZJA (vagy effektív kedvezményes) + 18.5% TB + 13% Szocho
             return (1.0 - (0.185 + eff_szja)) / 1.13
 
     active_span_years = list(range(int(start_year), int(end_year) + 1))
     num_active_years = len(active_span_years)
     avg_net_to_supergross = sum(get_historical_net_to_supergross(y) for y in active_span_years) / num_active_years
 
-    # Visszaszámítás: Nettó PPP -> Szuperbruttó PPP -> Teljes életút PPP GDP
-    ext_lifetime_supergross_ppp = ext_lifetime_net_ppp / avg_net_to_supergross if avg_net_to_supergross > 0 else 0
-    ext_lifetime_gdp_ppp = ext_lifetime_supergross_ppp / avg_labor_share
+    st.markdown("### 👤 Keresőnkénti kumulatív nettó PPP életút-bevétel (M Ft)")
 
-    # Háztartásonkénti és fejenkénti mutatók
-    ext_per_capita_lifetime_net_ppp = ext_lifetime_net_ppp / num_members if num_members > 0 else 0
-    ext_per_capita_lifetime_gdp_ppp = ext_lifetime_gdp_ppp / num_members if num_members > 0 else 0
-    ext_annual_active_hh_gdp_ppp = ext_lifetime_gdp_ppp / num_active_years if num_active_years > 0 else 0
-    ext_annualized_lifespan_pc_gdp_ppp = ext_per_capita_lifetime_gdp_ppp / ext_lifespan if ext_lifespan > 0 else 0
+    earner_results = []
+    # Az oldalsávon megadott családtagok közül az aktív keresők listázása
+    earners = [(i, m) for i, m in enumerate(custom_members) if "Nyugdíjas" not in m["role"]]
+    if not earners:
+        earners = [(0, custom_members[0])]
+
+    e_cols = st.columns(len(earners))
+    for col_idx, (member_idx, member_data) in enumerate(earners):
+        role_name = member_data["role"]
+        labor_share = SECTORS.get(role_name, {"labor_share": 0.65})["labor_share"]
+        # Alapértelmezett becslés az oldalsávos bérből, ha nincs kézi adat
+        default_net_m_huf = round((member_data["gross_monthly"] * 12 * (1 - 0.185 - eff_szja) * num_active_years) / 1_000_000, 1)
+        if default_net_m_huf == 0:
+            default_net_m_huf = 120.0
+
+        with e_cols[col_idx]:
+            st.markdown(f"**{member_idx + 1}. fő:** {role_name.split('(')[0].strip()}")
+            net_ppp_m_huf = st.number_input(
+                f"Életút nettó PPP érték (M Ft) – {member_idx + 1}. fő:",
+                min_value=0.0,
+                max_value=10_000.0,
+                value=float(default_net_m_huf),
+                step=5.0,
+                key=f"earner_net_huf_{member_idx}"
+            )
+            st.caption(f"Ágazati bérhányad: **{labor_share:.0%}**")
+
+            supergross_m_huf = net_ppp_m_huf / avg_net_to_supergross if avg_net_to_supergross > 0 else 0.0
+            gdp_m_huf = supergross_m_huf / labor_share
+            earner_results.append({
+                "Családtag": f"{member_idx + 1}. fő",
+                "Hivatás": role_name,
+                "Nettó életút PPP (M Ft)": net_ppp_m_huf,
+                "Szuperbruttó (M Ft)": supergross_m_huf,
+                "Termelt életút GDP (M Ft)": gdp_m_huf,
+                "Termelt életút GDP (Intl $)": (gdp_m_huf * 1_000_000) / PPP_RATE
+            })
+
+    df_earners_life = pd.DataFrame(earner_results)
+
+    # Háztartási összesítések (HUF és Intl $ PPP)
+    tot_net_m_huf = df_earners_life["Nettó életút PPP (M Ft)"].sum()
+    tot_sg_m_huf = df_earners_life["Szuperbruttó (M Ft)"].sum()
+    tot_gdp_m_huf = df_earners_life["Termelt életút GDP (M Ft)"].sum()
+
+    tot_net_intl = (tot_net_m_huf * 1_000_000) / PPP_RATE
+    tot_gdp_intl = (tot_gdp_m_huf * 1_000_000) / PPP_RATE
+
+    # Fejenkénti és évesített mutatók (teljes háztartás létszámára = num_members)
+    pc_lifetime_net_m_huf = tot_net_m_huf / num_members if num_members > 0 else 0
+    pc_lifetime_gdp_m_huf = tot_gdp_m_huf / num_members if num_members > 0 else 0
+    pc_lifetime_gdp_intl = tot_gdp_intl / num_members if num_members > 0 else 0
+
+    annual_lifespan_pc_gdp_intl = pc_lifetime_gdp_intl / ext_lifespan if ext_lifespan > 0 else 0
+    annual_lifespan_pc_gdp_m_huf = pc_lifetime_gdp_m_huf / ext_lifespan if ext_lifespan > 0 else 0
 
     st.info(
         f"📅 **Időszak:** {start_year}–{end_year} (**{num_active_years} aktív év**) | "
         f"**Időszaki átlagos nettó/szuperbruttó arány:** {avg_net_to_supergross:.1%} | "
-        f"**Súlyozott ágazati bérhányad:** {avg_labor_share:.1%} | "
-        f"**Nettó → GDP szorzó:** {ext_lifetime_gdp_ppp / ext_lifetime_net_ppp:.2f}x"
-        if ext_lifetime_net_ppp > 0 else "Adj meg 0-nál nagyobb életút nettó bevételt."
+        f"**Háztartási létszám (osztó):** {num_members} fő | "
+        f"**PPP árfolyam:** {PPP_RATE:.0f} Ft / Intl $"
     )
 
-    m_col1, m_col2, m_col3, m_col4 = st.columns(4)
-    m_col1.metric(
-        "Háztartási életút nettó (PPP)",
-        f"{ext_lifetime_net_ppp:,.0f} Intl $",
-        f"Fejenként: {ext_per_capita_lifetime_net_ppp:,.0f} Intl $"
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric(
+        "Háztartás életút nettó (M Ft)",
+        f"{tot_net_m_huf:,.1f} M Ft",
+        f"Fejenként: {pc_lifetime_net_m_huf:,.1f} M Ft/fő"
     )
-    m_col2.metric(
-        "Háztartási életút PPP GDP",
-        f"{ext_lifetime_gdp_ppp:,.0f} Intl $",
-        f"Fejenként: {ext_per_capita_lifetime_gdp_ppp:,.0f} Intl $"
+    k2.metric(
+        "Háztartás életút GDP (M Ft)",
+        f"{tot_gdp_m_huf:,.1f} M Ft",
+        f"Fejenként: {pc_lifetime_gdp_m_huf:,.1f} M Ft/fő"
     )
-    m_col3.metric(
-        "Aktív évi háztartási PPP GDP",
-        f"{ext_annual_active_hh_gdp_ppp:,.0f} Intl $/év",
-        f"{num_active_years} aktív év átlaga"
+    k3.metric(
+        "Háztartás életút GDP (PPP $)",
+        f"{tot_gdp_intl:,.0f} Intl $",
+        f"Fejenként: {pc_lifetime_gdp_intl:,.0f} Intl $"
     )
-    m_col4.metric(
-        "Teljes életút PPP GDP / fő / év",
-        f"{ext_annualized_lifespan_pc_gdp_ppp:,.0f} Intl $/év",
-        f"{(ext_annualized_lifespan_pc_gdp_ppp / COUNTRY_META['HUN']['fallback_gdp_pc']) * 100:.1f}% vs. mai HU átlag"
+    k4.metric(
+        "Visszaosztott éves PPP GDP/fő",
+        f"{annual_lifespan_pc_gdp_intl:,.0f} Intl $/év",
+        f"{(annual_lifespan_pc_gdp_intl / COUNTRY_META['HUN']['fallback_gdp_pc']) * 100:.1f}% vs. mai HU átlag"
     )
 
-    # Részletes összehasonlító táblázat
-    df_ext_table = pd.DataFrame([
+    st.markdown("#### 📋 Háztartási és fejenkénti életút-összesítő táblázat")
+    df_summary_life = pd.DataFrame([
         {
-            "Kategória": "Nettó életútjövedelem",
-            "Háztartás összesen (PPP $)": round(ext_lifetime_net_ppp, 0),
-            "Fejenként összesen (PPP $)": round(ext_per_capita_lifetime_net_ppp, 0),
-            f"Aktív évi átlag / háztartás ({num_active_years} év)": round(ext_lifetime_net_ppp / num_active_years, 0),
-            f"Teljes életút átlag / fő ({ext_lifespan} év)": round(ext_per_capita_lifetime_net_ppp / ext_lifespan, 0),
+            "Mutató": "Nettó életútjövedelem (PPP)",
+            "Háztartás összesen (M Ft)": round(tot_net_m_huf, 2),
+            "Fejenként összesen (M Ft)": round(pc_lifetime_net_m_huf, 2),
+            "Háztartás összesen (Intl $)": round(tot_net_intl, 0),
+            "Fejenként összesen (Intl $)": round(tot_net_intl / num_members, 0),
+            f"Éves átlag / fő ({ext_lifespan} év, Intl $)": round((tot_net_intl / num_members) / ext_lifespan, 0),
         },
         {
-            "Kategória": "Szuperbruttó munkaköltség",
-            "Háztartás összesen (PPP $)": round(ext_lifetime_supergross_ppp, 0),
-            "Fejenként összesen (PPP $)": round(ext_lifetime_supergross_ppp / num_members, 0),
-            f"Aktív évi átlag / háztartás ({num_active_years} év)": round(ext_lifetime_supergross_ppp / num_active_years, 0),
-            f"Teljes életút átlag / fő ({ext_lifespan} év)": round((ext_lifetime_supergross_ppp / num_members) / ext_lifespan, 0),
+            "Mutató": "Szuperbruttó munkaköltség",
+            "Háztartás összesen (M Ft)": round(tot_sg_m_huf, 2),
+            "Fejenként összesen (M Ft)": round(tot_sg_m_huf / num_members, 2),
+            "Háztartás összesen (Intl $)": round((tot_sg_m_huf * 1_000_000) / PPP_RATE, 0),
+            "Fejenként összesen (Intl $)": round(((tot_sg_m_huf * 1_000_000) / PPP_RATE) / num_members, 0),
+            f"Éves átlag / fő ({ext_lifespan} év, Intl $)": round((((tot_sg_m_huf * 1_000_000) / PPP_RATE) / num_members) / ext_lifespan, 0),
         },
         {
-            "Kategória": "Teljes előállított PPP GDP",
-            "Háztartás összesen (PPP $)": round(ext_lifetime_gdp_ppp, 0),
-            "Fejenként összesen (PPP $)": round(ext_per_capita_lifetime_gdp_ppp, 0),
-            f"Aktív évi átlag / háztartás ({num_active_years} év)": round(ext_annual_active_hh_gdp_ppp, 0),
-            f"Teljes életút átlag / fő ({ext_lifespan} év)": round(ext_annualized_lifespan_pc_gdp_ppp, 0),
+            "Mutató": "Teljes előállított életút GDP",
+            "Háztartás összesen (M Ft)": round(tot_gdp_m_huf, 2),
+            "Fejenként összesen (M Ft)": round(pc_lifetime_gdp_m_huf, 2),
+            "Háztartás összesen (Intl $)": round(tot_gdp_intl, 0),
+            "Fejenként összesen (Intl $)": round(pc_lifetime_gdp_intl, 0),
+            f"Éves átlag / fő ({ext_lifespan} év, Intl $)": round(annual_lifespan_pc_gdp_intl, 0),
         }
     ])
-    st.dataframe(df_ext_table, use_container_width=True)
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
-    "📊 1. Saját háztartás",
-    "⚖️ 2. Családmodellek",
-    "🏛️ 3. Költségvetés",
-    "🌍 4. Nemzetközi (PPP)",
-    "📈 5. Decilistáblázat",
-    "⏳ 6. Kumulatív életút GDP"
-])
+    st.dataframe(df_summary_life, use_container_width=True)
+
+    with st.expander("🔍 Keresőnkénti részletes bontás megtekintése"):
+        st.dataframe(df_earners_life.style.format({
+            "Nettó életút PPP (M Ft)": "{:,.2f}",
+            "Szuperbruttó (M Ft)": "{:,.2f}",
+            "Termelt életút GDP (M Ft)": "{:,.2f}",
+            "Termelt életút GDP (Intl $)": "{:,.0f}"
+        }), use_container_width=True)
