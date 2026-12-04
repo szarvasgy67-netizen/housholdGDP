@@ -1,18 +1,3 @@
-# 🏠 householdGDP
-
-Interaktív Streamlit kalkulátor és makrogazdasági szimulációs eszköz, amellyel háztartásonként és hivatásonként számolható ki a tényleges GDP-hozzájárulás (forintban és vásárlóerő-paritáson, PPP), az államháztartási visszaáramlás, valamint a nemzetközi régiós összevetés élő Világbank-adatokkal.
-
-## Főbb modulok
-1. **Saját háztartás GDP-elemzése:** Ágazati bérhányad (Labor Share) alapú GDP-hozzájárulás, PPP-érték és nemzeti GDP-részesedés (ppm).
-2. **Háztartások összehasonlítása & Export:** Állami vs. versenyszférás családmodellek, saját háztartások mentése, JSON/CSV export és visszatöltés.
-3. **Államháztartási adó- és járulékhatás:** Közvetlen (SZJA, TB, Szocho) és közvetett (ÁFA, különadók) visszaáramlás, nettó költségvetési egyenleg.
-4. **Nemzetközi PPP-összevetés:** Élő Világbank API-adatokra épülő összehasonlítás a magyar, lengyel, cseh, szlovén és osztrák átlagos háztartási teljesítménnyel.
-
-## Futtatás
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
 import json
 import requests
 import streamlit as st
