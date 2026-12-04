@@ -5,6 +5,11 @@ import pandas as pd
 import plotly.express as px
 
 st.set_page_config(page_title="householdGDP – Háztartási GDP és Fiskális Kalkulátor", layout="wide")
+st.info(
+    "ℹ️ **Jogi és AI tájékoztató:** © 2026 Minden jog fenntartva. Ez az alkalmazás mesterséges intelligencia (AI) közreműködésével készült (EU AI Act). "
+    "A megjelenő GDP, DALY és közgazdaságtani számítások kizárólag tájékoztató, kutatási és oktatási célokat szolgálnak, "
+    "nem minősülnek hivatalos egészségügyi, adóügyi vagy pénzügyi tanácsadásnak."
+)
 st.title("🏠 householdGDP – Háztartási GDP-hozzájárulás és Költségvetési Hatás")
 st.markdown("Modellezd egy háztartás tényleges GDP-hozzájárulását (forintban és PPP-alapon), hasonlítsd össze más családmodellekkel és európai országokkal, és nézd meg a költségvetési visszaáramlást!")
 
@@ -342,8 +347,4 @@ with tab5:
         use_container_width=True
     )
 st.divider()
-st.info(
-    "ℹ️ **Jogi és AI tájékoztató:** © 2026 Minden jog fenntartva. Ez az alkalmazás mesterséges intelligencia (AI) közreműködésével készült (EU AI Act). "
-    "A megjelenő GDP, DALY és közgazdaságtani számítások kizárólag tájékoztató, kutatási és oktatási célokat szolgálnak, "
-    "nem minősülnek hivatalos egészségügyi, adóügyi vagy pénzügyi tanácsadásnak."
-)
+
