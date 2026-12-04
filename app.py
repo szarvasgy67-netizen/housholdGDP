@@ -148,8 +148,10 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📊 1. Saját háztartás GDP-elemzése",
     "⚖️ 2. Háztartások összehasonlítása & Export",
     "🏛️ 3. Államháztartási adó- és különadóhatás",
-    "🌍 4. Nemzetközi PPP-összevetés (Élő API)"
+    "🌍 4. Nemzetközi PPP-összevetés (Élő API)",
+    "📈 5. Decilistáblázat & Top 1%"
 ])
+
 
 # --- 1. FÜL ---
 with tab1:
