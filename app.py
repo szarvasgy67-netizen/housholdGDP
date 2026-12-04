@@ -342,32 +342,78 @@ with tab5:
     )
 st.divider()
 
-# --- 6. FÜL: EDDIGI KUMULATÍV ÉLETÚT GDP (VISSZATEKINTŐ, ÉLETSZAKASZOKKAL) ---
+# --- 6. FÜL: EDDIGI KUMULATÍV ÉLETÚT GDP (6 PÁLYAMÓDOSÍTÁSI ARCHETÍPUSSAL, 2026-IG) ---
 with tab6:
-    st.subheader("⏳ Eddigi kumulatív életút PPP GDP (visszatekintő modell, 2026-ig)")
+    st.subheader("⏳ Eddigi kumulatív életút PPP GDP (pályamódosítási archetípusokkal, 2026-ig)")
     st.markdown(
-        "Csak az **eddig lezárult éveket** vizsgáljuk 2026-ig. Add meg keresőnként az eddigi kumulatív nettó PPP bevételt (M Ft-ban), "
-        "a pályakezdés évét, valamint a munkaerőpiaci státuszok megoszlását (aktív munka, GYES/GYED, munkanélküliség/betegség, vállalkozási próbálkozások)."
+        "Csak az **eddig lezárult éveket** vizsgáljuk 2026-ig. Válaszd ki a jellemző **pályamódosítási irányt**, "
+        "és a modell az adott karrierszakaszokra jellemző adóékkel és ágazati bérhányaddal számolja vissza a teljes életút PPP GDP-t."
     )
 
     CURRENT_YEAR = 2026
 
-    # Általános háztartási időhorizont
+    CAREER_SHIFT_TYPES = {
+        "1. Alkalmazott → Magánzó / Projektmenedzsment + kis bérbeadó": {
+            "p1_role": "IT / Szoftverfejlesztés / Telekommunikáció",
+            "p2_role": "Magánzó / Projektmenedzsment + kis bérbeadó",
+            "desc": "Alkalmazotti adóékből (~52%) kedvezőbb egyéni/bérbeadói adózásba (~80%) és tőkeintenzív vegyes tevékenységbe váltás."
+        },
+        "2. Közszféra → Versenyszféra": {
+            "p1_role": "Pedagógus / Oktatás (állami)",
+            "p2_role": "IT / Szoftverfejlesztés / Telekommunikáció",
+            "desc": "Magas munkahányadú (95%) állami szektorból tőkeintenzív (45–55% bérhányadú) piaci szektorba való átlépés."
+        },
+        "3. Alkalmazott → Egyéni vállalkozó / Szabadúszó (KATA / Átalányadó)": {
+            "p1_role": "Kereskedelem / Szolgáltatások / Vendéglátás",
+            "p2_role": "Egyéni vállalkozó / Szabadúszó",
+            "desc": "Klasszikus munkaviszonyból kedvező adózású egyéni szolgáltatói vagy szabadúszó pályára lépés."
+        },
+        "4. Versenyszféra → Közszféra / Non-profit": {
+            "p1_role": "Pénzügy / Bank / Biztosítás",
+            "p2_role": "Pedagógus / Oktatás (állami)",
+            "desc": "Piaci szektorból oktatásba, egészségügybe vagy államigazgatásba való átlépés (tőkehányad megszűnése)."
+        },
+        "5. Fizikai / Kereskedelmi szektor → Magas hozzáadott értékű szellemi ágazat": {
+            "p1_role": "Kereskedelem / Szolgáltatások / Vendéglátás",
+            "p2_role": "Feldolgozóipar / Mérnök / Autóipar",
+            "desc": "Alacsonyabb tőkeintenzitású szolgáltatásból/kereskedelemből mérnöki, IT vagy pénzügyi területre váltás."
+        },
+        "6. Külföldi munkavállalás (Nyugat-EU) → Hazatérés (vagy fordítva)": {
+            "p1_role": "Külföldi munkavállalás (Nyugat-EU átlag)",
+            "p2_role": "Magánzó / Projektmenedzsment + kis bérbeadó",
+            "desc": "Nyugat-európai progresszív adóék (~58% nettó/szuperbruttó) és magasabb termelékenység kombinációja a hazai szakasszal."
+        },
+        "7. Egyéni szektorválasztás (szabadon állítható 1. és 2. szakasz)": {
+            "p1_role": "Kereskedelem / Szolgáltatások / Vendéglátás",
+            "p2_role": "IT / Szoftverfejlesztés / Telekommunikáció",
+            "desc": "Bármely két szektor szabad kombinációja."
+        }
+    }
+
+    LOCAL_SECTORS = dict(SECTORS)
+    LOCAL_SECTORS["Magánzó / Projektmenedzsment + kis bérbeadó"] = {"labor_share": 0.45, "type": "Magánzó"}
+    LOCAL_SECTORS["Külföldi munkavállalás (Nyugat-EU átlag)"] = {"labor_share": 0.56, "type": "Külföldi"}
+
     h_col1, h_col2 = st.columns(2)
     with h_col1:
         hh_avg_age = st.number_input(
             "Háztartás tagjainak eddigi átlagéletkora (év):",
             min_value=1,
             max_value=100,
-            value=38,
+            value=42,
             step=1,
-            help="Erre az eddig leélt életszakaszra osztjuk vissza a kumulatív PPP GDP-t, hogy lássuk az eddigi éves átlagos teljesítményt."
+            help="Erre az eddig leélt életszakaszra osztjuk vissza a kumulatív PPP GDP-t."
         )
     with h_col2:
-        st.info(f"📅 **Vizsgált időhorizont vége:** {CURRENT_YEAR} (csak múltbeli és idei tényadatok, jövőbeli becslés nélkül)")
+        st.info(f"📅 **Vizsgált időhorizont vége:** {CURRENT_YEAR} (csak múltbeli és idei tényadatok)")
 
-    # Történeti magyar adóék (Nettó / Szuperbruttó arány) 2026-ig
-    def get_historical_net_to_supergross(year):
+    def get_sector_net_to_supergross(year, sector_name):
+        if "Magánzó" in sector_name:
+            return 0.80
+        elif "Egyéni vállalkozó" in sector_name:
+            return 0.72
+        elif "Külföldi" in sector_name:
+            return 0.58
         if year <= 1998:
             return 0.44
         elif year <= 2010:
@@ -379,40 +425,37 @@ with tab6:
         else:
             return (1.0 - (0.185 + eff_szja)) / 1.13
 
-    st.markdown("### 👤 Keresőnkénti eddigi életút és életszakaszok")
+    st.markdown("### 👤 Keresőnkénti eddigi életút, pályamódosítás és életszakaszok")
 
     earners = [(i, m) for i, m in enumerate(custom_members) if "Nyugdíjas" not in m["role"]]
     if not earners:
         earners = [(0, custom_members[0])]
 
+    available_roles = [r for r in LOCAL_SECTORS.keys() if "Nyugdíjas" not in r]
     earner_life_rows = []
     e_cols = st.columns(len(earners))
 
     for col_idx, (member_idx, member_data) in enumerate(earners):
-        role_name = member_data["role"]
-        labor_share = SECTORS.get(role_name, {"labor_share": 0.65})["labor_share"]
+        current_role = member_data["role"]
 
         with e_cols[col_idx]:
-            st.markdown(f"#### {member_idx + 1}. fő: {role_name.split('(')[0].strip()}")
+            st.markdown(f"#### {member_idx + 1}. fő: {current_role.split('(')[0].strip()}")
 
             start_yr = st.number_input(
                 f"Pályakezdés éve ({member_idx + 1}. fő):",
                 min_value=1965,
                 max_value=CURRENT_YEAR,
-                value=2006 if col_idx == 0 else 2008,
+                value=2002 if col_idx == 0 else 2005,
                 step=1,
                 key=f"start_yr_{member_idx}"
             )
             total_span = max(1, CURRENT_YEAR - int(start_yr) + 1)
 
-            st.caption(f"Pályakezdés óta eltelt teljes időszak: **{total_span} év** ({start_yr}–{CURRENT_YEAR})")
-
-            # 4 életszakasz megadása években
             gyes_years = st.number_input(
                 f"GYES / GYED évek ({member_idx + 1}. fő):",
                 min_value=0.0,
                 max_value=float(total_span),
-                value=2.0 if col_idx == 0 else 0.0,
+                value=2.0 if col_idx == 1 else 0.0,
                 step=0.5,
                 key=f"gyes_{member_idx}"
             )
@@ -428,49 +471,114 @@ with tab6:
                 f"Vállalkozási próbálkozások (nem munkanélküli) évek ({member_idx + 1}. fő):",
                 min_value=0.0,
                 max_value=float(total_span),
-                value=1.0 if col_idx == 1 else 0.0,
+                value=1.0 if col_idx == 0 else 0.0,
                 step=0.5,
-                key=f"startup_{member_idx}",
-                help="Olyan aktív évek, amikor nem voltál munkanélküli, de a vállalkozás indítása miatt alacsony/nulla volt a kivett bér."
+                key=f"startup_{member_idx}"
             )
 
             non_standard_years = gyes_years + unemp_sick_years + startup_years
             active_paid_years = max(0.0, float(total_span) - non_standard_years)
 
             if non_standard_years > total_span:
-                st.error("⚠️ A kieső/speciális évek összege meghaladja a pályakezdés óta eltelt éveket!")
+                st.error("⚠️ A kieső/speciális évek összege meghaladja az eltelt éveket!")
 
-            st.success(f"✅ Tényleges jövedelemmel elért évek: **{active_paid_years:.1f} év** (összesen {total_span} évből)")
+            st.success(f"✅ Tényleges jövedelemmel elért évek: **{active_paid_years:.1f} év** ({start_yr}–{CURRENT_YEAR})")
 
-            # Eddigi kumulatív nettó PPP bevétel M Ft-ban
-            est_default_net = round((member_data["gross_monthly"] * 12 * (1 - 0.185 - eff_szja) * active_paid_years * 0.75) / 1_000_000, 1)
-            net_ppp_m_huf = st.number_input(
-                f"Eddigi kumulatív nettó PPP bevétel (M Ft) – {member_idx + 1}. fő:",
-                min_value=0.0,
-                max_value=10_000.0,
-                value=float(max(10.0, est_default_net)),
-                step=5.0,
-                key=f"net_huf_past_{member_idx}",
-                help="Add meg a másik applikációból kiszámolt eddigi teljes nettó PPP összeget millió forintban!"
+            has_career_shift = st.checkbox(
+                f"Volt pályamódosítás / szektorváltás ({member_idx + 1}. fő)",
+                value=(col_idx == 0),
+                key=f"shift_{member_idx}"
             )
+            if has_career_shift and total_span > 2:
+                shift_type = st.selectbox(
+                    f"Pályamódosítás jellege ({member_idx + 1}. fő):",
+                    options=list(CAREER_SHIFT_TYPES.keys()),
+                    index=0 if col_idx == 0 else 1,
+                    key=f"shift_type_{member_idx}"
+                )
+                preset = CAREER_SHIFT_TYPES[shift_type]
+                st.caption(f"ℹ️ {preset['desc']}")
 
-            # Történeti adóék átlaga a pályakezdéstől 2026-ig
-            span_list = list(range(int(start_yr), CURRENT_YEAR + 1))
-            avg_net_to_sg = sum(get_historical_net_to_supergross(y) for y in span_list) / len(span_list)
+                shift_year = st.number_input(
+                    f"Pályamódosítás éve ({member_idx + 1}. fő):",
+                    min_value=int(start_yr) + 1,
+                    max_value=CURRENT_YEAR,
+                    value=min(CURRENT_YEAR, int(start_yr) + max(1, total_span // 2)),
+                    step=1,
+                    key=f"shift_yr_{member_idx}"
+                )
 
-            # Számítás: a nettó PPP bevételből visszaszámoljuk a szuperbruttót és a GDP-t
-            # Megjegyzés: GYES/GYED állami transzfer (nem termel piaci GDP-t), ezért ha volt GYES, annak becsült részét nem szorozzuk tőkehányaddal
-            est_gyes_net_m = min(net_ppp_m_huf * 0.25, gyes_years * 2.2)  # kb. évi 2,2 M Ft PPP értékű ellátás plafonnal
-            market_net_m = max(0.0, net_ppp_m_huf - est_gyes_net_m)
+                default_p1_idx = available_roles.index(preset["p1_role"]) if preset["p1_role"] in available_roles else 0
+                default_p2_idx = available_roles.index(preset["p2_role"]) if preset["p2_role"] in available_roles else 0
 
-            supergross_m_huf = market_net_m / avg_net_to_sg if avg_net_to_sg > 0 else 0.0
-            # A vállalkozási próbálkozások éveihez minimális önfoglalkoztatói hozzáadott értéket (pl. 1,5 M Ft/év) is számolhatunk, ha volt ilyen év
-            startup_value_m_huf = startup_years * 1.5
-            gdp_m_huf = (supergross_m_huf / labor_share) + startup_value_m_huf
+                prev_role = st.selectbox(
+                    f"1. szakasz szektora ({start_yr}–{shift_year}):",
+                    options=available_roles,
+                    index=default_p1_idx,
+                    key=f"prev_role_{member_idx}"
+                )
+                post_role = st.selectbox(
+                    f"2. szakasz szektora ({shift_year}–{CURRENT_YEAR}):",
+                    options=available_roles,
+                    index=default_p2_idx,
+                    key=f"post_role_{member_idx}"
+                )
+
+                net_p1_m = st.number_input(
+                    f"1. szakasz ({start_yr}–{shift_year}) nettó PPP (M Ft):",
+                    min_value=0.0,
+                    max_value=10_000.0,
+                    value=110.0,
+                    step=5.0,
+                    key=f"net_p1_{member_idx}"
+                )
+                net_p2_m = st.number_input(
+                    f"2. szakasz ({shift_year}–{CURRENT_YEAR}) nettó PPP (M Ft):",
+                    min_value=0.0,
+                    max_value=10_000.0,
+                    value=160.0,
+                    step=5.0,
+                    key=f"net_p2_{member_idx}"
+                )
+                net_ppp_m_huf = net_p1_m + net_p2_m
+
+                years_p1 = list(range(int(start_yr), int(shift_year) + 1))
+                years_p2 = list(range(int(shift_year), CURRENT_YEAR + 1))
+
+                n2sg_p1 = sum(get_sector_net_to_supergross(y, prev_role) for y in years_p1) / len(years_p1)
+                n2sg_p2 = sum(get_sector_net_to_supergross(y, post_role) for y in years_p2) / len(years_p2)
+
+                ls_p1 = LOCAL_SECTORS[prev_role]["labor_share"]
+                ls_p2 = LOCAL_SECTORS[post_role]["labor_share"]
+
+                est_gyes_net_m = min(net_p1_m * 0.3, gyes_years * 2.2)
+                mkt_net_p1 = max(0.0, net_p1_m - est_gyes_net_m)
+
+                gdp_p1 = (mkt_net_p1 / n2sg_p1) / ls_p1 if n2sg_p1 > 0 else 0.0
+                gdp_p2 = (net_p2_m / n2sg_p2) / ls_p2 if n2sg_p2 > 0 else 0.0
+                gdp_m_huf = gdp_p1 + gdp_p2 + (startup_years * 1.5)
+                career_desc = f"{prev_role.split('(')[0].strip()} → {post_role.split('(')[0].strip()} ({shift_year})"
+            else:
+                net_ppp_m_huf = st.number_input(
+                    f"Eddigi kumulatív nettó PPP bevétel (M Ft) – {member_idx + 1}. fő:",
+                    min_value=0.0,
+                    max_value=10_000.0,
+                    value=180.0,
+                    step=5.0,
+                    key=f"net_huf_past_{member_idx}"
+                )
+                span_list = list(range(int(start_yr), CURRENT_YEAR + 1))
+                avg_n2sg = sum(get_sector_net_to_supergross(y, current_role) for y in span_list) / len(span_list)
+                ls_curr = LOCAL_SECTORS[current_role]["labor_share"]
+
+                est_gyes_net_m = min(net_ppp_m_huf * 0.25, gyes_years * 2.2)
+                mkt_net = max(0.0, net_ppp_m_huf - est_gyes_net_m)
+                gdp_m_huf = ((mkt_net / avg_n2sg) / ls_curr if avg_n2sg > 0 else 0.0) + (startup_years * 1.5)
+                career_desc = current_role.split('(')[0].strip()
 
             earner_life_rows.append({
                 "Családtag": f"{member_idx + 1}. fő",
-                "Hivatás": role_name,
+                "Karrierív / Pályamódosítás": career_desc,
                 "Pályakezdés": int(start_yr),
                 "Eltelt évek": total_span,
                 "Jövedelemmel elért évek": active_paid_years,
@@ -484,7 +592,6 @@ with tab6:
 
     df_past = pd.DataFrame(earner_life_rows)
 
-    # Összesített háztartási mutatók
     tot_paid_years = df_past["Jövedelemmel elért évek"].sum()
     tot_elapsed_years = df_past["Eltelt évek"].sum()
     tot_net_m_huf = df_past["Eddigi nettó PPP (M Ft)"].sum()
@@ -493,12 +600,9 @@ with tab6:
     tot_net_intl = (tot_net_m_huf * 1_000_000) / PPP_RATE
     tot_gdp_intl = (tot_gdp_m_huf * 1_000_000) / PPP_RATE
 
-    # Fejenkénti és eddigi leélt évekre visszaosztott mutatók
     pc_net_m_huf = tot_net_m_huf / num_members if num_members > 0 else 0
     pc_gdp_m_huf = tot_gdp_m_huf / num_members if num_members > 0 else 0
     pc_gdp_intl = tot_gdp_intl / num_members if num_members > 0 else 0
-
-    # Visszaosztás az eddig leélt átlagéletkorra (tényleges eddigi éves PPP GDP/fő)
     annual_past_pc_gdp_intl = pc_gdp_intl / hh_avg_age if hh_avg_age > 0 else 0
 
     st.divider()
@@ -545,7 +649,7 @@ with tab6:
     ])
     st.dataframe(df_past_summary, use_container_width=True)
 
-    st.markdown("#### 👤 Keresőnkénti életszakasz- és teljesítménytáblázat")
+    st.markdown("#### 👤 Keresőnkénti karrierív- és teljesítménytáblázat")
     st.dataframe(df_past.style.format({
         "Jövedelemmel elért évek": "{:.1f}",
         "GYES/GYED (év)": "{:.1f}",
