@@ -166,6 +166,24 @@ with tab1:
     c2.metric("GDP-hozzájárulás (PPP)", f"{total_gdp_ppp:,.0f} Intl $")
     c3.metric("Országos átlaghoz képest", f"{ratio_to_avg:.1f}%", delta=f"{ratio_to_avg - 100:.1f}% vs. átlag")
     c4.metric("Részesedés a magyar GDP-ből", f"{ppm_share:.2f} ppm")
+        # --- ÁTLINKELT GIVEWELL DALY & SROI MODUL ---
+    st.divider()
+    st.subheader("❤️ Társadalmi megtérülés (GiveWell DALY & SROI integráció)")
+
+    daly_val = float(st.query_params.get("daly", 98.66))
+    sroi_net_m = float(st.query_params.get("sroi_net_m", 3179.83))
+    donation_m = float(st.query_params.get("donation_m", 1.31))
+    sroi_ratio = float(st.query_params.get("sroi_ratio", 2428.4))
+
+    hh_gdp_m = total_gdp_huf / 1_000_000
+    social_to_gdp_mult = sroi_net_m / hh_gdp_m if hh_gdp_m > 0 else 0
+
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric("Éves GiveWell DALY", f"{daly_val:.2f} év", help="Egészségben megélt életévek nyeresége")
+    s2.metric("Nettó társadalmi érték", f"+{sroi_net_m:,.2f} M Ft", delta=f"Ráfordítás: {donation_m:.2f} M Ft")
+    s3.metric("Portfólió SROI arány", f"1 : {sroi_ratio:,.1f}")
+    s4.metric("Társadalmi érték / Háztartási GDP", f"{social_to_gdp_mult:.1f}x", help="Hányszorosa a társadalmi haszon a háztartás éves GDP-hozzájárulásának")
+
 
     st.divider()
     col_l, col_r = st.columns([1.2, 1])
