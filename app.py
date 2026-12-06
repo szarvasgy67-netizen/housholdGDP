@@ -1,6 +1,19 @@
 import json
 import requests
 import streamlit as st
+import streamlit as st
+
+# --- EGYSZERŰ JELSZAVAS VÉDELEM ---
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+if not st.session_state.authenticated:
+    pwd = st.text_input("Add meg a belépési jelszót:", type="password")
+    if pwd == st.secrets["APP_PASSWORD"]:
+        st.session_state.authenticated = True
+        st.rerun()
+    st.stop()
+
 import pandas as pd
 import plotly.express as px
 
